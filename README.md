@@ -27,14 +27,14 @@ npm start
 
 ## Usage
 
-1. Click **● Record**, move/click/scroll the mouse, then click **■ Stop Recording**.
+1. Click **● Record**, move/click/scroll the mouse and type on the keyboard, then click **■ Stop Recording**.
 2. Set a repeat count (0 = infinite loop) and an optional speed multiplier.
 3. Click **▶ Play**. Use **■ Stop** to cancel.
 
 ## How it works
 
 - `main.js` spawns `recorder.py` (resolved to `/usr/bin/python3`, or set `MOUSE_REC_PYTHON`) and exchanges line-delimited JSON over stdio.
-- `recorder.py` captures mouse events with pynput and replays them with the original timing, scaled by the speed multiplier.
+- `recorder.py` captures mouse events and keyboard events with pynput and replays them on one shared timeline with the original timing, scaled by the speed multiplier.
 - The renderer talks to the main process through a `preload.js` context bridge (contextIsolation enabled, no nodeIntegration).
 
 ## Troubleshooting
