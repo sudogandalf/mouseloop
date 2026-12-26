@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MouseLoop</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    font-family: -apple-system, "Segoe UI", sans-serif;
+    background: #16181d; color: #e6e6e6; margin: 0; padding: 20px;
+    display: flex; flex-direction: column; gap: 14px; min-height: 100vh;
+    box-sizing: border-box;
+  }
+  h1 { font-size: 18px; margin: 0; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    flex: 1; min-width: 110px; padding: 14px 10px; font-size: 15px;
+    border: 1px solid #3a3f4a; border-radius: 10px; cursor: pointer;
+    background: #22262e; color: #e6e6e6; transition: background .15s;
+  }
+  button:hover:not(:disabled) { background: #2c313c; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #record.recording { background: #a32638; border-color: #d33f52; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .75; } }
+  label { font-size: 13px; color: #9aa1ad; display: block; margin-bottom: 4px; }
+  input[type=number] {
+    width: 100%; padding: 10px; border-radius: 8px; box-sizing: border-box;
+    border: 1px solid #3a3f4a; background: #22262e; color: #e6e6e6; font-size: 15px;
+  }
+  #log {
+    flex: 1; overflow-y: auto; background: #0e1013; border: 1px solid #2a2e36;
+    border-radius: 10px; padding: 10px; font: 12px/1.6 Consolas, monospace;
+    color: #8fa3b8; white-space: pre-wrap; min-height: 140px;
+  }
+  #status { font-size: 13px; color: #9aa1ad; }
+  #status b { color: #e6e6e6; }
+  #dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+         background: #555; margin-right: 6px; }
+  #dot.rec { background: #ff4d5e; }
+  #dot.play { background: #4dc46a; }
+</style>
+</head>
+<body>
+  <h1>🖱 MouseLoop</h1>
+  <div id="status"><span id="dot"></span><b>Idle</b></div>
+
+  <div class="row">
+    <button id="record">● Record</button>
+    <button id="play">▶ Play</button>
+    <button id="stopplay" disabled>■ Stop</button>
+  </div>
+
+  <div>
+    <label for="repeat">Repeat count (0 = loop forever)</label>
+    <input id="repeat" type="number" min="0" value="1">
+  </div>
+  <div>
+    <label for="speed">Playback speed multiplier (1.0 = real time)</label>
+    <input id="speed" type="number" min="0.1" step="0.1" value="1">
+  </div>
+
+  <div class="row">
+    <button id="save">💾 Save</button>
+    <button id="load">📂 Load</button>
+  </div>
+
+  <div id="log"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const logEl = $('log');
+const dot = $('dot');
+const statusText = $('status').querySelector('b');
+let recording = false;
+let playing = false;
+
+function log(msg) {
+  const t = new Date().toLocaleTimeString();
+  logEl.textContent += `[${t}] ${msg}\n`;
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function setStatus(state, text) {
+  dot.className = state;
+  statusText.textContent = text;
+}
+
+window.api.onEvent((m) => {
+  switch (m.event) {
+    case 'recording':
+      recording = true;
+      setStatus('rec', 'Recording… click Stop when done');
+      updateButtons();
+      log('Recording started.');
+      break;
+    case 'recorded':
+      recording = false;
+      setStatus('', `Idle — ${m.count} events, ${(m.duration_ms/1000).toFixed(1)}s`);
+      updateButtons();
+      log(`Recorded ${m.count} events (${(m.duration_ms/1000).toFixed(1)}s).`);
+      break;
+    case 'playing':
+      playing = true;
+      const n = m.repeat === 0 ? '∞' : `of ${m.repeat}`;
+      setStatus('play', `Playing — iteration ${m.iteration} ${n}`);
+      updateButtons();
+      log(`Playing, iteration ${m.iteration} ${n}.`);
+      break;
+    case 'done':
+      playing = false;
+      setStatus('', `Idle — finished ${m.iterations} iteration(s)`);
+      updateButtons();
+      log(`Done: ${m.iterations} iteration(s).`);
+      break;
+    case 'error':
+      log('ERROR: ' + m.message);
+      break;
+    case 'status':
+      log('Python backend: ' + m.message);
+      break;
+    default:
+      log(m.message || JSON.stringify(m));
+  }
+});
+
+function updateButtons() {
+  $('record').textContent = recording ? '■ Stop Recording' : '● Record';
+  $('record').classList.toggle('recording', recording);
+  $('play').disabled = recording || playing;
+  $('stopplay').disabled = !playing;
+}
+
+async function stopPlaying() {
+  // No backend "cancel" command: the simplest reliable stop is restarting the backend.
+  // The Python process is respawned automatically by main.js.
+  await window.api.send({ cmd: 'quit' });
+  playing = false;
+  updateButtons();
+  setStatus('', 'Idle — playback stopped');
+  log('Playback stopped (backend restarted).');
+}
+
+$('record').onclick = () => {
+  if (recording) window.api.send({ cmd: 'stop' });
+  else window.api.send({ cmd: 'record' });
+};
+$('play').onclick = () => window.api.send({
+  cmd: 'play',
+  repeat: parseInt($('repeat').value || '1', 10),
+  speed: parseFloat($('speed').value || '1'),
+});
+$('stopplay').onclick = stopPlaying;
+
+$('save').onclick = async () => {
+  const p = await window.api.saveDialog();
+  if (p) { await window.api.send({ cmd: 'save', path: p }); log('Saved to ' + p); }
+};
+$('load').onclick = async () => {
+  const p = await window.api.openDialog();
+  if (p) { await window.api.send({ cmd: 'load', path: p }); log('Loaded ' + p); }
+};
+
+log('Ready. Press Record, move/click/scroll the mouse, then Stop.');
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "mouseloop",
+  "version": "1.0.0",
+  "description": "Record, replay and loop mouse movements (Electron + Python)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "electron-builder install-app-deps",
+    "dist": "electron-builder"
+  },
+  "build": {
+    "appId": "com.local.mouseloop",
+    "productName": "MouseLoop",
+    "extraResources": [
+      {
+        "from": "recorder.py",
+        "to": "recorder.py"
+      }
+    ]
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "electron-builder": "^26.0.0"
+  },
+  "allowScripts": {
+    "electron@38.8.6": true
+  }
+}
