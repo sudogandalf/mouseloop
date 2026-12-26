@@ -1,32 +1,27 @@
-# MouseLoop 🖱️🔁
+# MouseLoop (Linux) 🖱️🔁
 
-Record, replay, and loop mouse movements — an Electron desktop app with a Python backend.
-
-![License](https://img.shields.io/badge/license-MIT-blue)
-
-## Features
-
-- **Record** mouse movements, clicks, and scrolls with millisecond-accurate timing (via [pynput](https://pynput.readthedocs.io/))
-- **Playback** with adjustable speed multiplier
-- **Repeat** any number of times, or loop forever (repeat = 0)
-- **Save / load** recordings as JSON files
-- Dark UI with live status and event log
+Linux port of MouseLoop — record, replay, and loop mouse movements. Electron desktop app with a Python backend.
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org) (LTS)
-- Python 3.10+ with `pynput`:
+- Node.js (LTS) and npm
+- Python 3.10+
+- **X11 session** (pynput cannot inject input on Wayland — select the Xorg session at your login screen)
 
-  ```
-  python -m pip install pynput
-  ```
+## Setup
 
-  The app looks for Python at `%LOCALAPPDATA%\Programs\Python\Python313\python.exe` first, then falls back to `python` on PATH (override with the `MOUSE_REC_PYTHON` environment variable).
+```bash
+git clone https://github.com/<you>/mouseloop-linux.git
+cd mouseloop-linux
+chmod +x scripts/setup-linux.sh
+./scripts/setup-linux.sh
+```
+
+The script installs the system libraries pynput needs on Debian/Ubuntu, Fedora, or Arch, installs pynput, and runs `npm install`. For other distros, install manually: `python3`, `pip`, `python3-tk`, `python3-xlib`, and the X11 `libxtst` / `libxkbcommon` development libraries.
 
 ## Run
 
 ```bash
-npm install
 npm start
 ```
 
@@ -34,14 +29,15 @@ npm start
 
 1. Click **● Record**, move/click/scroll the mouse, then click **■ Stop Recording**.
 2. Set a repeat count (0 = infinite loop) and an optional speed multiplier.
-3. Click **▶ Play**. Use **■ Stop** to cancel (restarts the backend).
+3. Click **▶ Play**. Use **■ Stop** to cancel.
 
 ## How it works
 
-- `main.js` spawns `recorder.py` and exchanges line-delimited JSON over stdio.
-- `recorder.py` captures mouse events with pynput and replays them with original timing (scaled by speed).
-- The renderer (`index.html`) talks to the main process through a `preload.js` context bridge (contextIsolation enabled, no nodeIntegration).
+- `main.js` spawns `recorder.py` (resolved to `/usr/bin/python3`, or set `MOUSE_REC_PYTHON`) and exchanges line-delimited JSON over stdio.
+- `recorder.py` captures mouse events with pynput and replays them with the original timing, scaled by the speed multiplier.
+- The renderer talks to the main process through a `preload.js` context bridge (contextIsolation enabled, no nodeIntegration).
 
-## Notes
+## Troubleshooting
 
-- Windows-only playback of recorded absolute coordinates across monitors is not resolution-aware — record and play at the same resolution/monitor setup.
+- **"Failed to import pynput" or listener errors** — ensure you are on X11 (`echo $XDG_SESSION_TYPE` should say `x11`) and that the system deps from the setup script are installed.
+- **Playback does nothing** — some desktop environments block synthetic input; run from a terminal and check the app's log pane for `[py:err]` lines.

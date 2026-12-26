@@ -7,16 +7,30 @@ let win = null;
 let py = null;
 let rl = null;
 
+function resolvePython(fs) {
+  // Explicit override wins.
+  if (process.env.MOUSE_REC_PYTHON) return process.env.MOUSE_REC_PYTHON;
+  const candidates =
+    process.platform === 'win32'
+      ? [path.join(process.env.LOCALAPPDATA || '',
+          'Programs', 'Python', 'Python313', 'python.exe'), 'python']
+      : ['/usr/bin/python3', '/usr/local/bin/python3', 'python3', 'python'];
+  for (const c of candidates) {
+    if (c === 'python3' || c === 'python') {
+      // bare command — take it as the last resort
+      continue;
+    }
+    if (fs.existsSync(c)) return c;
+  }
+  return process.platform === 'win32' ? 'python' : 'python3';
+}
+
 function startPython() {
   const script = app.isPackaged
     ? path.join(process.resourcesPath, 'recorder.py')
     : path.join(__dirname, 'recorder.py');
-  const python = process.env.MOUSE_REC_PYTHON || 'python';
   const fs = require('fs');
-  // Prefer an interpreter that actually has pynput installed.
-  const userPy = path.join(process.env.LOCALAPPDATA || '',
-    'Programs', 'Python', 'Python313', 'python.exe');
-  const chosen = fs.existsSync(userPy) ? userPy : python;
+  const chosen = resolvePython(fs);
   py = spawn(chosen, ['-u', script], { windowsHide: true });
 
   py.stderr.on('data', (d) => {
